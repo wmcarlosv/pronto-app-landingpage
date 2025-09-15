@@ -96,7 +96,7 @@ const translations = {
     "footer_email": "prontoapp714@gmail.com",
     "footer_language": "Idioma",
     "footer_links": "Enlaces Rápidos",
-    "footer_copyright": "© 2023 ProntoApp. Todos los derechos reservados."
+    "footer_copyright": "© 2025 ProntoApp. Todos los derechos reservados."
   },
   en: {
     // Document title
@@ -192,7 +192,7 @@ const translations = {
     "footer_email": "prontoapp714@gmail.com",
     "footer_language": "Language",
     "footer_links": "Quick Links",
-    "footer_copyright": "© 2023 ProntoApp. All rights reserved."
+    "footer_copyright": "© 2025 ProntoApp. All rights reserved."
   }
 };
 
