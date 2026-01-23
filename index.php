@@ -1,3 +1,11 @@
+<?php
+$config = require __DIR__ . '/config.php';
+$plansApiBaseUrl = '';
+
+if (is_array($config) && !empty($config['plans_api_base_url'])) {
+    $plansApiBaseUrl = $config['plans_api_base_url'];
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +20,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="css/style.css">
+    <script>
+        window.PRONTOAPP_CONFIG = window.PRONTOAPP_CONFIG || {};
+        window.PRONTOAPP_CONFIG.plansApiBaseUrl = <?php echo json_encode($plansApiBaseUrl); ?>;
+    </script>
 </head>
 <body>
     <!-- Navigation -->
@@ -33,7 +45,7 @@
                         <a class="nav-link" href="#features" data-i18n="nav_features">Features</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#acquisition">Plans</a>
+                        <a class="nav-link" href="#acquisition" data-i18n="nav_plans">Plans</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#testimonials" data-i18n="nav_testimonials">Testimonials</a>
@@ -220,29 +232,13 @@
         <div class="container">
             <div class="row">
                 <div class="col-12 text-center mb-5">
-                    <h2 class="display-5 fw-bold mb-3" data-i18n="acquisition_title">¿Listo para Transformar su Negocio?</h2>
-                    <p class="lead" data-i18n="acquisition_subtitle">Contáctenos hoy para aprender cómo ProntoApp puede ayudarlo a conectarse con sus clientes</p>
+                    <h2 class="display-5 fw-bold mb-3" data-i18n="plans_title">Plans designed for growing teams</h2>
+                    <p class="lead" data-i18n="plans_subtitle">Choose a plan, complete the registration, and start using ProntoApp in minutes.</p>
                 </div>
             </div>
-            <div class="row g-4 justify-content-center">
-                <div class="col-lg-8">
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-body p-5">
-                            <div class="text-center mb-4">
-                                <h3 class="card-title" data-i18n="acquisition_plan">Planes de Servicio Personalizados</h3>
-                                <p class="text-muted" data-i18n="acquisition_plan_desc">Adaptamos nuestras soluciones a las necesidades de su negocio</p>
-                            </div>
-                            <ul class="list-unstyled mb-4">
-                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> <span data-i18n="acquisition_benefit_1">Planes personalizados diseñados para su negocio</span></li>
-                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> <span data-i18n="acquisition_benefit_2">Equipo de soporte dedicado</span></li>
-                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> <span data-i18n="acquisition_benefit_3">Sin tarifas de configuración ni integración</span></li>
-                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> <span data-i18n="acquisition_benefit_4">Opciones de contrato flexibles</span></li>
-                            </ul>
-                            <div class="text-center">
-                                <a href="#contact" class="btn btn-primary btn-lg w-100" data-i18n="acquisition_cta">Comenzar Hoy</a>
-                            </div>
-                        </div>
-                    </div>
+            <div class="row g-4 align-items-stretch" id="plans-container">
+                <div class="col-12">
+                    <div class="plans-status text-center" id="plans-status" data-i18n="plans_loading">Loading plans...</div>
                 </div>
             </div>
         </div>
@@ -369,18 +365,19 @@
                 <div class="col-lg-8">
                     <div class="card border-0 shadow-sm">
                         <div class="card-body p-5">
-                            <form id="contactForm">
+                            <form id="contactForm" action="send_mail.php" method="post">
+                                <div id="formAlert" class="alert d-none" role="alert"></div>
                                 <div class="mb-3">
                                     <label for="name" class="form-label" data-i18n="contact_name">Name</label>
-                                    <input type="text" class="form-control" id="name" required data-i18n="contact_name">
+                                    <input type="text" class="form-control" id="name" name="name" required data-i18n="contact_name">
                                 </div>
                                 <div class="mb-3">
                                     <label for="email" class="form-label" data-i18n="contact_email">Email</label>
-                                    <input type="email" class="form-control" id="email" required data-i18n="contact_email">
+                                    <input type="email" class="form-control" id="email" name="email" required data-i18n="contact_email">
                                 </div>
                                 <div class="mb-3">
                                     <label for="message" class="form-label" data-i18n="contact_message">Message</label>
-                                    <textarea class="form-control" id="message" rows="5" required data-i18n="contact_message"></textarea>
+                                    <textarea class="form-control" id="message" name="message" rows="5" required data-i18n="contact_message"></textarea>
                                 </div>
                                 <div class="d-grid">
                                     <button type="submit" class="btn btn-primary btn-lg" data-i18n="contact_send">Send Message</button>
@@ -427,7 +424,7 @@
                         <ul class="list-unstyled">
                             <li class="mb-2"><a href="#hero" class="text-white text-decoration-none" data-i18n="nav_home">Inicio</a></li>
                             <li class="mb-2"><a href="#features" class="text-white text-decoration-none" data-i18n="nav_features">Características</a></li>
-                            <li class="mb-2"><a href="#acquisition" class="text-white text-decoration-none">Planes</a></li>
+                            <li class="mb-2"><a href="#acquisition" class="text-white text-decoration-none" data-i18n="nav_plans">Planes</a></li>
                             <li class="mb-2"><a href="#contact" class="text-white text-decoration-none" data-i18n="nav_contact">Contacto</a></li>
                             <li class="mb-2"><a href="https://panel.prontoapp.info/auth/login" class="text-white text-decoration-none" data-i18n="nav_client" target="_blank">¿Ya eres cliente? Haz clic aquí</a></li>
                         </ul>

@@ -15,7 +15,7 @@ Landing page moderna, completamente responsive y bilingüe (inglés/español) pa
 
 ```
 prontoapp-landing/
-├── index.html
+├── index.php
 ├── css/
 │   └── style.css
 ├── js/
@@ -68,10 +68,10 @@ Todo el contenido traducible se encuentra en el archivo `js/script.js` en el obj
 
 ## Uso
 
-Simplemente abre el archivo `index.html` en tu navegador para ver la landing page.
+Simplemente abre el archivo `index.php` en tu navegador para ver la landing page.
 
 Para cambiar el contenido:
-1. Modifica el HTML en `index.html`
+1. Modifica el HTML en `index.php`
 2. Actualiza las traducciones en `js/script.js`
 3. Ajusta los estilos en `css/style.css` si es necesario
 

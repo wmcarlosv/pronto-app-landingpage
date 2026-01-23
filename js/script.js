@@ -9,6 +9,7 @@ const translations = {
     // Navigation
     "nav_home": "Inicio",
     "nav_features": "Características",
+    "nav_plans": "Planes",
     "nav_testimonials": "Testimonios",
     "nav_contact": "Contacto",
     "nav_client": "¿Ya eres cliente? Haz clic aquí",
@@ -57,6 +58,16 @@ const translations = {
     "acquisition_benefit_3": "Sin tarifas de configuración ni integración",
     "acquisition_benefit_4": "Opciones de contrato flexibles",
     "acquisition_cta": "Comenzar Hoy",
+
+    // Plans Section
+    "plans_title": "Planes de suscripción para tu negocio",
+    "plans_subtitle": "Elige un plan, completa el registro y comienza a usar ProntoApp en minutos.",
+    "plans_loading": "Cargando planes disponibles...",
+    "plans_error": "No pudimos cargar los planes. Inténtalo de nuevo más tarde.",
+    "plans_empty": "No hay planes disponibles en este momento.",
+    "plans_cta": "Elegir plan",
+    "plans_per_month": "/ mes",
+    "plans_every_x_months": "/ cada {months} meses",
     
     // Benefits Section
     "benefits_title": "Beneficios Exclusivos",
@@ -88,6 +99,9 @@ const translations = {
     "contact_email": "Email",
     "contact_message": "Mensaje",
     "contact_send": "Enviar Mensaje",
+    "contact_sending": "Enviando mensaje...",
+    "contact_success": "¡Gracias {name}! Hemos recibido su mensaje y nos pondremos en contacto pronto.",
+    "contact_error": "No se pudo enviar el mensaje. Inténtelo de nuevo más tarde.",
     
     // Footer
     "footer_description": "La solución definitiva para mantenerse conectado con sus clientes en todo momento.",
@@ -105,6 +119,7 @@ const translations = {
     // Navigation
     "nav_home": "Home",
     "nav_features": "Features",
+    "nav_plans": "Plans",
     "nav_testimonials": "Testimonials",
     "nav_contact": "Contact",
     "nav_client": "Already a client? Click here",
@@ -153,6 +168,16 @@ const translations = {
     "acquisition_benefit_3": "No setup or integration fees",
     "acquisition_benefit_4": "Flexible contract options",
     "acquisition_cta": "Get Started Today",
+
+    // Plans Section
+    "plans_title": "Plans designed for growing teams",
+    "plans_subtitle": "Choose a plan, complete the registration, and start using ProntoApp in minutes.",
+    "plans_loading": "Loading plans...",
+    "plans_error": "We couldn't load plans right now. Please try again later.",
+    "plans_empty": "No plans are available right now.",
+    "plans_cta": "Select plan",
+    "plans_per_month": "/ month",
+    "plans_every_x_months": "/ every {months} months",
     
     // Benefits Section
     "benefits_title": "Exclusive Benefits",
@@ -184,6 +209,9 @@ const translations = {
     "contact_email": "Email",
     "contact_message": "Message",
     "contact_send": "Send Message",
+    "contact_sending": "Sending message...",
+    "contact_success": "Thank you {name}! We have received your message and will contact you soon.",
+    "contact_error": "Unable to send the message. Please try again later.",
     
     // Footer
     "footer_description": "The ultimate solution to stay connected with your customers at all times.",
@@ -198,6 +226,241 @@ const translations = {
 
 // Current language (default to English)
 let currentLang = 'en';
+const prontoConfig = window.PRONTOAPP_CONFIG || {};
+const plansApiBaseUrl = String(prontoConfig.plansApiBaseUrl || '').trim().replace(/\/+$/, '');
+const plansApiEndpoint = plansApiBaseUrl ? `${plansApiBaseUrl}/register/api/plans` : '';
+let plansCache = null;
+let plansStatusKey = 'plans_loading';
+let scrollObserver = null;
+
+function getTranslation(key) {
+  if (translations[currentLang] && translations[currentLang][key]) {
+    return translations[currentLang][key];
+  }
+  if (translations.en && translations.en[key]) {
+    return translations.en[key];
+  }
+  return '';
+}
+
+function formatPlanPrice(plan) {
+  if (!plan) {
+    return '';
+  }
+
+  if (plan.formatted_price) {
+    return String(plan.formatted_price);
+  }
+
+  if (plan.price != null) {
+    const priceValue = Number(plan.price);
+    if (!Number.isNaN(priceValue)) {
+      const currency = plan.currency ? String(plan.currency).toUpperCase() : '';
+      const amount = priceValue.toFixed(2);
+      return currency ? `${currency} ${amount}` : `$${amount}`;
+    }
+  }
+
+  return '';
+}
+
+function formatPlanPeriod(monthsValue) {
+  const months = Number.parseInt(monthsValue, 10);
+  if (!months || months < 1) {
+    return '';
+  }
+
+  if (months === 1) {
+    return getTranslation('plans_per_month') || '/ month';
+  }
+
+  const template = getTranslation('plans_every_x_months') || '/ every {months} months';
+  return template.replace('{months}', String(months));
+}
+
+function showPlansStatus(key) {
+  const container = document.getElementById('plans-container');
+  if (!container) {
+    return;
+  }
+
+  plansStatusKey = key;
+  container.innerHTML = '';
+
+  const statusCol = document.createElement('div');
+  statusCol.className = 'col-12';
+
+  const status = document.createElement('div');
+  status.id = 'plans-status';
+  status.className = 'plans-status text-center';
+  status.textContent = getTranslation(key) || '';
+
+  statusCol.appendChild(status);
+  container.appendChild(statusCol);
+}
+
+function buildPlanCard(plan) {
+  const column = document.createElement('div');
+  column.className = 'col-md-6 col-lg-4';
+
+  const card = document.createElement('div');
+  card.className = 'plan-card pricing-card h-100';
+
+  const body = document.createElement('div');
+  body.className = 'card-body p-4 d-flex flex-column';
+
+  const header = document.createElement('div');
+  header.className = 'plan-header';
+
+  const name = document.createElement('h3');
+  name.className = 'plan-name mb-2';
+  name.textContent = plan.name ? String(plan.name) : '';
+
+  const description = document.createElement('p');
+  description.className = 'plan-description text-muted mb-0';
+  description.textContent = plan.about ? String(plan.about) : '';
+
+  header.appendChild(name);
+  header.appendChild(description);
+
+  const priceWrap = document.createElement('div');
+  priceWrap.className = 'plan-price mt-4';
+
+  const amount = document.createElement('span');
+  amount.className = 'price-amount';
+  amount.textContent = formatPlanPrice(plan);
+
+  const period = document.createElement('span');
+  period.className = 'price-period';
+  period.textContent = formatPlanPeriod(plan.months);
+
+  if (amount.textContent) {
+    priceWrap.appendChild(amount);
+  }
+  if (period.textContent) {
+    priceWrap.appendChild(period);
+  }
+
+  const features = document.createElement('ul');
+  features.className = 'plan-features list-unstyled mt-4 mb-4';
+
+  if (Array.isArray(plan.features) && plan.features.length) {
+    const orderedFeatures = [...plan.features].sort((a, b) => {
+      const orderA = Number(a.order);
+      const orderB = Number(b.order);
+      const safeOrderA = Number.isFinite(orderA) ? orderA : 0;
+      const safeOrderB = Number.isFinite(orderB) ? orderB : 0;
+      return safeOrderA - safeOrderB;
+    });
+
+    orderedFeatures.forEach(feature => {
+      const item = document.createElement('li');
+      item.className = 'plan-feature';
+
+      const icon = document.createElement('i');
+      icon.className = 'fas fa-check-circle';
+
+      const text = document.createElement('span');
+      text.textContent = feature.name ? String(feature.name) : '';
+
+      item.appendChild(icon);
+      item.appendChild(text);
+      features.appendChild(item);
+    });
+  } else {
+    features.classList.add('d-none');
+  }
+
+  const cta = document.createElement('a');
+  cta.className = 'btn btn-primary plan-cta mt-auto';
+  cta.textContent = getTranslation('plans_cta') || 'Select plan';
+
+  let registrationUrl = plan.registration_url ? String(plan.registration_url) : '';
+  if (registrationUrl && registrationUrl.startsWith('/') && plansApiBaseUrl) {
+    registrationUrl = `${plansApiBaseUrl}${registrationUrl}`;
+  }
+  if (registrationUrl) {
+    cta.href = registrationUrl;
+  } else {
+    cta.href = '#';
+    cta.classList.add('disabled');
+    cta.setAttribute('aria-disabled', 'true');
+    cta.setAttribute('tabindex', '-1');
+  }
+
+  body.appendChild(header);
+  body.appendChild(priceWrap);
+  body.appendChild(features);
+  body.appendChild(cta);
+  card.appendChild(body);
+  column.appendChild(card);
+
+  return column;
+}
+
+function observeAnimatedElements(elements) {
+  if (!elements || !elements.length) {
+    return;
+  }
+
+  if (!scrollObserver) {
+    elements.forEach(element => {
+      element.classList.add('animate__animated', 'animate__fadeInUp');
+    });
+    return;
+  }
+
+  elements.forEach(element => {
+    scrollObserver.observe(element);
+  });
+}
+
+function renderPlans(plans) {
+  const container = document.getElementById('plans-container');
+  if (!container) {
+    return;
+  }
+
+  if (!Array.isArray(plans) || plans.length === 0) {
+    showPlansStatus('plans_empty');
+    return;
+  }
+
+  plansStatusKey = null;
+  container.innerHTML = '';
+
+  plans.forEach(plan => {
+    container.appendChild(buildPlanCard(plan));
+  });
+
+  observeAnimatedElements(container.querySelectorAll('.plan-card'));
+}
+
+function loadPlans() {
+  if (!plansApiEndpoint) {
+    showPlansStatus('plans_error');
+    return;
+  }
+
+  showPlansStatus('plans_loading');
+
+  fetch(plansApiEndpoint)
+    .then(response => response.json())
+    .then(data => {
+      if (data && data.success && Array.isArray(data.plans)) {
+        plansCache = data.plans;
+        renderPlans(plansCache);
+        return;
+      }
+
+      plansCache = [];
+      showPlansStatus('plans_empty');
+    })
+    .catch(() => {
+      plansCache = null;
+      showPlansStatus('plans_error');
+    });
+}
 
 // Function to update content based on language
 function updateContent(lang) {
@@ -226,6 +489,12 @@ function updateContent(lang) {
   if (translations[lang] && translations[lang]['title']) {
     document.title = translations[lang]['title'];
   }
+
+  if (plansCache) {
+    renderPlans(plansCache);
+  } else if (plansStatusKey) {
+    showPlansStatus(plansStatusKey);
+  }
 }
 
 // Function to toggle language
@@ -253,6 +522,9 @@ function initLanguage() {
 document.addEventListener('DOMContentLoaded', function() {
   // Initialize language
   initLanguage();
+
+  // Load plans from API
+  loadPlans();
   
   // Language toggle event listeners
   const langToggles = document.querySelectorAll('#lang-toggle, #lang-toggle-footer');
@@ -263,24 +535,69 @@ document.addEventListener('DOMContentLoaded', function() {
   // Contact form submission
   const contactForm = document.getElementById('contactForm');
   if (contactForm) {
+    const formAlert = document.getElementById('formAlert');
+    const submitButton = contactForm.querySelector('button[type="submit"]');
+
+    const showFormAlert = (type, message) => {
+      if (!formAlert) {
+        return;
+      }
+      formAlert.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-warning');
+      formAlert.classList.add(`alert-${type}`);
+      formAlert.textContent = message;
+    };
+
     contactForm.addEventListener('submit', function(e) {
       e.preventDefault();
-      
-      // Get form values
-      const name = document.getElementById('name').value;
-      const email = document.getElementById('email').value;
-      const message = document.getElementById('message').value;
-      
-      // In a real application, you would send this data to a server
-      // For this demo, we'll just show an alert
-      const thankYouMessage = currentLang === 'es' 
-        ? `¡Gracias ${name}! Hemos recibido su mensaje y nos pondremos en contacto pronto.` 
-        : `Thank you ${name}! We have received your message and will contact you soon.`;
-      
-      alert(thankYouMessage);
-      
-      // Reset form
-      contactForm.reset();
+
+      const formData = new FormData(contactForm);
+      const name = String(formData.get('name') || '').trim();
+
+      const sendingMessage = getTranslation('contact_sending') || 'Sending message...';
+      showFormAlert('warning', sendingMessage);
+
+      if (submitButton) {
+        submitButton.disabled = true;
+      }
+
+      const fallbackError = getTranslation('contact_error')
+        || 'Unable to send the message. Please try again later.';
+
+      fetch(contactForm.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+        .then(async response => {
+          let data = null;
+          try {
+            data = await response.json();
+          } catch (error) {
+            data = null;
+          }
+
+          if (response.ok && data && data.success) {
+            const template = getTranslation('contact_success')
+              || 'Thank you {name}! We have received your message and will contact you soon.';
+            const successMessage = template.replace('{name}', name || '');
+            showFormAlert('success', successMessage.trim());
+            contactForm.reset();
+            return;
+          }
+
+          const errorMessage = data && data.message ? data.message : fallbackError;
+          showFormAlert('danger', errorMessage);
+        })
+        .catch(() => {
+          showFormAlert('danger', fallbackError);
+        })
+        .finally(() => {
+          if (submitButton) {
+            submitButton.disabled = false;
+          }
+        });
     });
   }
   
@@ -314,7 +631,7 @@ document.addEventListener('DOMContentLoaded', function() {
     threshold: 0.1
   };
   
-  const observer = new IntersectionObserver((entries) => {
+  scrollObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         // Add different animations based on element type
@@ -322,6 +639,8 @@ document.addEventListener('DOMContentLoaded', function() {
           entry.target.classList.add('animate__animated', 'animate__fadeInUp');
         } else if (entry.target.classList.contains('testimonial-card')) {
           entry.target.classList.add('animate__animated', 'animate__zoomIn');
+        } else if (entry.target.classList.contains('plan-card')) {
+          entry.target.classList.add('animate__animated', 'animate__fadeInUp');
         } else if (entry.target.classList.contains('feature-item')) {
           if (entry.target.closest('.col-lg-6:first-child')) {
             entry.target.classList.add('animate__animated', 'animate__fadeInLeft');
@@ -337,15 +656,15 @@ document.addEventListener('DOMContentLoaded', function() {
         // Unobserve the element after animation to prevent re-triggering
         // Add a small delay before unobserving to ensure animation completes
         setTimeout(() => {
-          observer.unobserve(entry.target);
+          scrollObserver.unobserve(entry.target);
         }, 1000);
       }
     });
   }, observerOptions);
   
   // Observe different types of elements
-  document.querySelectorAll('.feature-card, .testimonial-card, .feature-item, .benefit-item').forEach(element => {
-    observer.observe(element);
+  document.querySelectorAll('.feature-card, .testimonial-card, .feature-item, .benefit-item, .plan-card').forEach(element => {
+    scrollObserver.observe(element);
   });
   
   // Update active navigation based on scroll position
